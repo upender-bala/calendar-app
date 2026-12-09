@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F4F5F8">
+<title>Calendar</title>
+<style>
+:root{
+  --bg:#F4F5F8; --surface:#fff; --ink:#1A2133; --muted:#6B7385; --line:#E3E6EE;
+  --accent:#2F5BEA; --accent-ink:#fff; --soft:#EAEFFD; --danger:#D6404A;
+  --c-personal:#2F5BEA; --c-work:#0E9F6E; --c-family:#D9608A; --c-important:#E5484D;
+  --r:14px;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0F1320; --surface:#181D2E; --ink:#EDF0F7; --muted:#9099AE; --line:#272D42;
+    --accent:#6D8DFF; --accent-ink:#0F1320; --soft:#222A4A; --danger:#FF6B73}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);overflow-x:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#app{max-width:640px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:0 16px 96px}
+
+/* header */
+.top{display:flex;align-items:center;justify-content:space-between;padding:18px 0 6px}
+.title{font-size:28px;font-weight:750;letter-spacing:-.02em;margin:0}
+.title small{display:block;font-size:14px;font-weight:500;color:var(--muted);letter-spacing:0}
+.seg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{padding:6px 14px;border-radius:999px;font-size:14px;font-weight:600;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.nav{display:flex;align-items:center;gap:8px;margin:10px 0 12px}
+.nav .grow{flex:1}
+.icon{width:40px;height:40px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-size:20px;line-height:1}
+.pill{height:40px;padding:0 14px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-weight:600;font-size:14px}
+.views{display:flex;gap:6px;margin-bottom:12px;align-items:center}
+.views button.tab{padding:6px 12px;border-radius:10px;font-size:14px;font-weight:600;color:var(--muted)}
+.views button.tab[aria-pressed=true]{background:var(--soft);color:var(--accent)}
+.views input{flex:1;min-width:0;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:0 12px;font-size:14px}
+
+/* month grid */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.dow,.grid{display:grid;grid-template-columns:repeat(7,1fr)}
+.dow{padding:10px 6px 4px;text-align:center;font-size:12px;color:var(--muted);font-weight:600}
+.grid{padding:0 6px 8px;row-gap:2px}
+.day{height:52px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;padding-top:5px;border-radius:12px;position:relative}
+.day .n{width:30px;height:30px;line-height:30px;border-radius:50%;text-align:center;font-weight:600;font-size:15px}
+.day.out .n{color:var(--muted);opacity:.45;font-weight:500}
+.day.today .n{box-shadow:inset 0 0 0 2px var(--accent);color:var(--accent)}
+.day.sel .n{background:var(--accent);color:var(--accent-ink);box-shadow:none}
+.dots{display:flex;gap:3px;height:6px}
+.dots i{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+
+/* lists */
+.panel{margin-top:18px}
+.panel h2{font-size:17px;margin:0 0 10px;font-weight:700}
+.panel h2 span{color:var(--muted);font-weight:500;font-size:14px;margin-left:6px}
+.ev{display:flex;gap:12px;align-items:stretch;width:100%;text-align:left;padding:12px 14px;margin-bottom:8px}
+.ev .bar{width:4px;border-radius:4px;flex:none}
+.ev .t{font-weight:650}
+.ev .m{font-size:13px;color:var(--muted);margin-top:2px}
+.empty{padding:22px;text-align:center;color:var(--muted);font-size:14px}
+.group{margin:16px 0 8px;font-size:13px;font-weight:700;color:var(--muted)}
+.group.today{color:var(--accent)}
+
+/* fab + sheet */
+.fab{position:fixed;right:max(20px,calc(50% - 300px));bottom:calc(22px + env(safe-area-inset-bottom,0));height:56px;padding:0 22px;border-radius:28px;
+  background:var(--accent);color:var(--accent-ink);font-weight:700;box-shadow:0 8px 24px rgba(47,91,234,.35);display:flex;align-items:center;gap:8px}
+.scrim{position:fixed;inset:0;background:rgba(10,14,25,.45);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.scrim.open{display:flex}
+.sheet{width:100%;max-width:640px;max-height:92%;overflow:auto;background:var(--surface);border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0));animation:up .2s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}}
+.sheet h3{margin:0 0 14px;font-size:20px}
+label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:12px 0 5px}
+.f{width:100%;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px}
+textarea.f{height:80px;padding:10px 12px;resize:none}
+.row{display:flex;gap:10px}.row>div{flex:1}
+.cats{display:flex;gap:8px;flex-wrap:wrap}
+.cats button{padding:7px 12px;border-radius:999px;border:1px solid var(--line);font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px}
+.cats button i{width:10px;height:10px;border-radius:50%}
+.cats button[aria-pressed=true]{background:var(--soft);border-color:var(--accent)}
+.actions{display:flex;gap:10px;margin-top:20px}
+.btn{flex:1;height:48px;border-radius:12px;font-weight:700;background:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.btn.del{flex:none;padding:0 18px;background:none;color:var(--danger);border:1px solid var(--line)}
+.adv{display:none}
+body.advanced .adv{display:block}
+body.advanced .adv.row{display:flex}
+body:not(.advanced) .views{display:none}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <h1 class="title" id="title"></h1>
+    <div class="seg" role="group" aria-label="Mode">
+      <button id="mSimple" aria-pressed="true">Simple</button>
+      <button id="mAdv" aria-pressed="false">Advanced</button>
+    </div>
+  </header>
+  <div class="nav">
+    <button class="icon" id="prev" aria-label="Previous">‹</button>
+    <button class="icon" id="next" aria-label="Next">›</button>
+    <div class="grow"></div>
+    <button class="pill" id="today">Today</button>
+  </div>
+  <div class="views">
+    <button class="tab" data-v="month" aria-pressed="true">Month</button>
+    <button class="tab" data-v="week" aria-pressed="false">Week</button>
+    <button class="tab" data-v="agenda" aria-pressed="false">Upcoming</button>
+    <input id="q" type="search" placeholder="Search events" aria-label="Search events">
+  </div>
+  <main id="main"></main>
+</div>
+
+<button class="fab" id="add"><span style="font-size:22px;line-height:1">+</span> Add event</button>
+
+<div class="scrim" id="scrim">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <h3 id="sheetTitle">New event</h3>
+    <label for="fTitle">Title</label>
+    <input class="f" id="fTitle" placeholder="What's happening?" maxlength="80">
+    <label for="fDate">Date</label>
+    <input class="f" id="fDate" type="date">
+    <div class="adv row">
+      <div><label for="fStart">Starts</label><input class="f" id="fStart" type="time"></div>
+      <div><label for="fEnd">Ends</label><input class="f" id="fEnd" type="time"></div>
+    </div>
+    <div class="adv">
+      <label>Category</label>
+      <div class="cats" id="cats"></div>
+      <label for="fRepeat">Repeat</label>
+      <select class="f" id="fRepeat">
+        <option value="none">Does not repeat</option>
+        <option value="daily">Every day</option>
+        <option value="weekly">Every week</option>
+        <option value="monthly">Every month</option>
+        <option value="yearly">Every year</option>
+      </select>
+      <label for="fNotes">Notes</label>
+      <textarea class="f" id="fNotes" placeholder="Add details"></textarea>
+    </div>
+    <div class="actions">
+      <button class="btn del" id="fDel">Delete</button>
+      <button class="btn ghost" id="fCancel">Cancel</button>
+      <button class="btn" id="fSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2, '0');
+const key = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CATS = {personal:'Personal', work:'Work', family:'Family', important:'Important'};
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DOW = ['S','M','T','W','T','F','S'];
+
+let events = [], mode = 'simple', view = 'month', cursor = new Date(), selected = key(new Date()), editing = null, cat = 'personal';
+
+function load(){
+  try{
+    events = JSON.parse(localStorage.getItem('cal.events') || '[]');
+    mode = localStorage.getItem('cal.mode') || 'simple';
+  }catch(e){ events = []; }
+}
+function save(){
+  try{ localStorage.setItem('cal.events', JSON.stringify(events)); localStorage.setItem('cal.mode', mode); }catch(e){}
+}
+
+function occursOn(ev, ds){
+  if (ev.date === ds) return true;
+  if (!ev.repeat || ev.repeat === 'none' || ds < ev.date) return false;
+  const a = parse(ev.date), b = parse(ds);
+  switch (ev.repeat){
+    case 'daily': return true;
+    case 'weekly': return Math.round((b - a) / 864e5) % 7 === 0;
+    case 'monthly': return a.getDate() === b.getDate();
+    case 'yearly': return a.getDate() === b.getDate() && a.getMonth() === b.getMonth();
+  }
+  return false;
+}
+function eventsOn(ds, q){
+  q = (q || '').toLowerCase();
+  return events.filter(e => occursOn(e, ds) && (!q || (e.title + ' ' + (e.notes||'')).toLowerCase().includes(q)))
+               .sort((a,b) => (a.start||'').localeCompare(b.start||''));
+}
+const colorOf = e => `var(--c-${e.cat || 'personal'})`;
+const timeLabel = e => e.start ? (e.end ? `${e.start} – ${e.end}` : e.start) : 'All day';
+
+function evCard(e){
+  const meta = mode === 'advanced'
+    ? [timeLabel(e), CATS[e.cat||'personal'], e.repeat && e.repeat !== 'none' ? 'Repeats ' + e.repeat : ''].filter(Boolean).join(' · ')
+    : '';
+  return `<button class="card ev" data-id="${e.id}"><span class="bar" style="background:${mode==='advanced'?colorOf(e):'var(--accent)'}"></span>
+    <span><div class="t">${esc(e.title)}</div>${meta ? `<div class="m">${esc(meta)}</div>` : ''}${mode==='advanced' && e.notes ? `<div class="m">${esc(e.notes)}</div>` : ''}</span></button>`;
+}
+
+function dayList(ds, q){
+  const list = eventsOn(ds, q), d = parse(ds);
+  const label = d.toLocaleDateString(undefined, {weekday:'long', day:'numeric', month:'long'});
+  return `<section class="panel"><h2>${label}<span>${list.length ? list.length + (list.length>1?' events':' event') : ''}</span></h2>
+    ${list.length ? list.map(evCard).join('') : '<div class="card empty">Nothing planned. Tap Add event to plan this day.</div>'}</section>`;
+}
+
+function renderMonth(){
+  const y = cursor.getFullYear(), m = cursor.getMonth();
+  const first = new Date(y, m, 1), start = new Date(y, m, 1 - first.getDay());
+  const q = $('#q').value;
+  let cells = '';
+  for (let i = 0; i < 42; i++){
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), ds = key(d);
+    if (i >= 35 && d.getMonth() !== m) break;
+    const list = eventsOn(ds, q);
+    const dots = list.slice(0,3).map(e => `<i style="background:${mode==='advanced'?colorOf(e):'var(--accent)'}"></i>`).join('');
+    cells += `<button class="day ${d.getMonth()!==m?'out':''} ${ds===key(new Date())?'today':''} ${ds===selected?'sel':''}" data-d="${ds}" aria-label="${d.toDateString()}${list.length?', '+list.length+' events':''}">
+      <span class="n">${d.getDate()}</span><span class="dots">${dots}</span></button>`;
+  }
+  return `<div class="card"><div class="dow">${DOW.map(x=>`<span>${x}</span>`).join('')}</div><div class="grid">${cells}</div></div>${dayList(selected, q)}`;
+}
+
+function weekStart(){ const d = parse(selected); d.setDate(d.getDate() - d.getDay()); return d; }
+function renderWeek(){
+  const s = weekStart(), q = $('#q').value; let out = '';
+  for (let i = 0; i < 7; i++){
+    const d = new Date(s.getFullYear(), s.getMonth(), s.getDate() + i), ds = key(d), list = eventsOn(ds, q);
+    out += `<div class="group ${ds===key(new Date())?'today':''}">${d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'})}</div>
+      ${list.length ? list.map(evCard).join('') : '<div class="card empty" style="padding:12px">Free</div>'}`;
+  }
+  return out;
+}
+
+function renderAgenda(){
+  const q = $('#q').value; let out = '', found = 0; const base = new Date();
+  for (let i = 0; i < 90 && found < 60; i++){
+    const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i), ds = key(d), list = eventsOn(ds, q);
+    if (!list.length) continue;
+    found += list.length;
+    out += `<div class="group ${i===0?'today':''}">${i===0?'Today':d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'})}</div>${list.map(evCard).join('')}`;
+  }
+  return out || '<div class="card empty">No upcoming events in the next 90 days.</div>';
+}
+
+function render(){
+  document.body.classList.toggle('advanced', mode === 'advanced');
+  $('#mSimple').setAttribute('aria-pressed', mode === 'simple');
+  $('#mAdv').setAttribute('aria-pressed', mode === 'advanced');
+  const v = mode === 'advanced' ? view : 'month';
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+  const ref = v === 'week' ? weekStart() : cursor;
+  $('#title').innerHTML = v === 'agenda'
+    ? 'Upcoming<small>Next 90 days</small>'
+    : `${MONTHS[ref.getMonth()]}<small>${ref.getFullYear()}</small>`;
+  $('.nav').style.display = v === 'agenda' ? 'none' : 'flex';
+  $('#main').innerHTML = v === 'month' ? renderMonth() : v === 'week' ? renderWeek() : renderAgenda();
+}
+
+function shift(dir){
+  if (mode === 'advanced' && view === 'week'){
+    const d = parse(selected); d.setDate(d.getDate() + 7*dir); selected = key(d); cursor = d;
+  } else {
+    cursor = new Date(cursor.getFullYear(), cursor.getMonth() + dir, 1);
+  }
+  render();
+}
+
+/* sheet */
+function setCat(c){
+  cat = c;
+  $('#cats').innerHTML = Object.entries(CATS).map(([k,l]) =>
+    `<button type="button" data-c="${k}" aria-pressed="${k===c}"><i style="background:var(--c-${k})"></i>${l}</button>`).join('');
+}
+function openSheet(id){
+  editing = id ? events.find(e => e.id === id) : null;
+  const e = editing || {title:'', date:selected, start:'', end:'', cat:'personal', repeat:'none', notes:''};
+  $('#sheetTitle').textContent = editing ? 'Edit event' : 'New event';
+  $('#fTitle').value = e.title; $('#fDate').value = e.date; $('#fStart').value = e.start || ''; $('#fEnd').value = e.end || '';
+  $('#fRepeat').value = e.repeat || 'none'; $('#fNotes').value = e.notes || '';
+  setCat(e.cat || 'personal');
+  $('#fDel').style.display = editing ? 'block' : 'none';
+  $('#scrim').classList.add('open');
+  setTimeout(() => $('#fTitle').focus(), 50);
+}
+const closeSheet = () => $('#scrim').classList.remove('open');
+
+function saveEvent(){
+  const title = $('#fTitle').value.trim(), date = $('#fDate').value;
+  if (!title){ $('#fTitle').focus(); return; }
+  if (!date){ $('#fDate').focus(); return; }
+  const adv = mode === 'advanced';
+  const data = {title, date,
+    start: adv ? $('#fStart').value : (editing?.start || ''), end: adv ? $('#fEnd').value : (editing?.end || ''),
+    cat: adv ? cat : (editing?.cat || 'personal'), repeat: adv ? $('#fRepeat').value : (editing?.repeat || 'none'),
+    notes: adv ? $('#fNotes').value.trim() : (editing?.notes || '')};
+  if (editing) Object.assign(editing, data); else events.push({id: Date.now().toString(36), ...data});
+  selected = date; cursor = parse(date);
+  save(); closeSheet(); render();
+}
+
+/* events */
+$('#prev').onclick = () => shift(-1);
+$('#next').onclick = () => shift(1);
+$('#today').onclick = () => { cursor = new Date(); selected = key(cursor); render(); };
+$('#add').onclick = () => openSheet();
+$('#mSimple').onclick = () => { mode = 'simple'; save(); render(); };
+$('#mAdv').onclick = () => { mode = 'advanced'; save(); render(); };
+$('#q').oninput = render;
+$('#fSave').onclick = saveEvent;
+$('#fCancel').onclick = closeSheet;
+$('#fDel').onclick = () => { events = events.filter(e => e !== editing); save(); closeSheet(); render(); };
+$('#scrim').onclick = e => { if (e.target.id === 'scrim') closeSheet(); };
+$('#cats').onclick = e => { const b = e.target.closest('button'); if (b) setCat(b.dataset.c); };
+$('#fTitle').onkeydown = e => { if (e.key === 'Enter') saveEvent(); };
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => { view = b.dataset.v; render(); });
+$('#main').onclick = e => {
+  const d = e.target.closest('.day'); if (d){ selected = d.dataset.d; render(); return; }
+  const ev = e.target.closest('.ev'); if (ev) openSheet(ev.dataset.id);
+};
+
+load(); render();
+</script>
+</body>
+</html>

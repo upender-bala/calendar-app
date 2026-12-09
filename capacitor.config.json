@@ -1,0 +1,8 @@
+{
+  "appId": "com.upender.calendar",
+  "appName": "Calendar",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
